@@ -13,7 +13,6 @@ class MainContainer extends StatefulWidget {
 class _MainContainerState extends State<MainContainer> {
   int _selectedIndex = 0;
 
-  // 各タブに対応する画面をリスト化
   final List<Widget> _screens = [
     const AssetOverviewScreen(),
     const InputScreen(),
@@ -26,11 +25,7 @@ class _MainContainerState extends State<MainContainer> {
       body: _screens[_selectedIndex],
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _selectedIndex,
-        onTap: (index) {
-          setState(() {
-            _selectedIndex = index;
-          });
-        },
+        onTap: (index) => setState(() => _selectedIndex = index),
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'ホーム'),
           BottomNavigationBarItem(icon: Icon(Icons.add_circle_outline), label: '入力'),
