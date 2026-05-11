@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:http/http.dart' as http; // ★ 追加
+import 'dart:convert'; // ★ 追加
 import '../app_state.dart';
 
 class InputScreen extends StatefulWidget {
@@ -14,18 +16,50 @@ class _InputScreenState extends State<InputScreen> {
   final TextEditingController _memoController = TextEditingController();
   
   String _selectedCategory = '食費';
-  // ★ 初期値を変更
   String _selectedAccount = '楽天ペイ'; 
   DateTime _selectedDate = DateTime.now();
 
   final List<String> _expenseCategories = ['食費', '日用品', '交通費', '趣味・交際費', '固定費'];
   final List<String> _incomeCategories = ['給与', '配当・投資利益', 'その他'];
 
-  // ★ 銀行口座やポイントを除外し、日々の決済手段のみに絞り込みました
   final List<String> _accounts = [
     '楽天ペイ', 'paypay', 'pasmo', 
     '楽天カード', 'eposカード', 'amazonカード',
   ];
+
+  // ★ Pythonサーバーからデータを取得するテスト関数
+  Future<void> fetchBalanceFromPython() async {
+    // iOSシミュレータからMacのローカルサーバーにアクセスする場合は 127.0.0.1 でOKです
+    // ※実機（iPhone）の場合は、MacのローカルIP（192.168.x.x）に変更する必要があります
+    final url = Uri.parse('http://127.0.0.1:8000/api/balance'); 
+    
+    try {
+      final response = await http.get(url);
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        print('Pythonからの応答: ${data['rakuten_bank']}');
+        
+        // 成功したら画面にスナックバーで表示
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('通信成功！楽天銀行の残高: ${data['rakuten_bank']}円'),
+              backgroundColor: Colors.green,
+            )
+          );
+        }
+      } else {
+        print('通信エラー: ${response.statusCode}');
+      }
+    } catch (e) {
+      print('接続失敗: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('通信失敗: サーバーが動いているか確認してください'), backgroundColor: Colors.red)
+        );
+      }
+    }
+  }
 
   Future<void> _selectDate(BuildContext context) async {
     final DateTime? picked = await showDatePicker(
@@ -114,6 +148,14 @@ class _InputScreenState extends State<InputScreen> {
                 }
               },
               child: const Text('保存する', style: TextStyle(fontSize: 18)),
+            ),
+            const SizedBox(height: 24),
+            // ★ テスト通信用のボタンを追加
+            OutlinedButton.icon(
+              icon: const Icon(Icons.cloud_sync, color: Colors.blue),
+              label: const Text('サーバー通信テスト (Python)'),
+              style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
+              onPressed: fetchBalanceFromPython,
             ),
           ],
         ),

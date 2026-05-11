@@ -1,4 +1,6 @@
+import 'dart:convert'; // JSON変換用に追加
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart'; // 追加
 
 class Transaction {
   final DateTime date;
@@ -16,9 +18,30 @@ class Transaction {
     required this.account,
     required this.memo,
   });
+
+  // ★ TransactionオブジェクトをJSON（Map）に変換する
+  Map<String, dynamic> toJson() => {
+    'date': date.toIso8601String(),
+    'isExpense': isExpense,
+    'amount': amount,
+    'category': category,
+    'account': account,
+    'memo': memo,
+  };
+
+  // ★ JSON（Map）からTransactionオブジェクトを作成する
+  factory Transaction.fromJson(Map<String, dynamic> json) => Transaction(
+    date: DateTime.parse(json['date']),
+    isExpense: json['isExpense'],
+    amount: json['amount'],
+    category: json['category'],
+    account: json['account'],
+    memo: json['memo'],
+  );
 }
 
 class AppState extends ChangeNotifier {
+  // 各残高
   int rakutenBank = 0;
   int shimaneBank = 0;
   int aozoraBank = 0;
@@ -41,6 +64,55 @@ class AppState extends ChangeNotifier {
   DateTime selectedDate = DateTime.now();
   List<Transaction> transactions = [];
 
+  // ★ 起動時にデータを読み込む関数
+  Future<void> loadData() async {
+    final prefs = await SharedPreferences.getInstance();
+    
+    // 1. 各残高の読み込み
+    rakutenBank = prefs.getInt('rakutenBank') ?? 0;
+    shimaneBank = prefs.getInt('shimaneBank') ?? 0;
+    aozoraBank = prefs.getInt('aozoraBank') ?? 0;
+    rakutenPay = prefs.getInt('rakutenPay') ?? 0;
+    payPay = prefs.getInt('payPay') ?? 0;
+    pasmo = prefs.getInt('pasmo') ?? 0;
+    rakutenCard = prefs.getInt('rakutenCard') ?? 0;
+    eposCard = prefs.getInt('eposCard') ?? 0;
+    amazonCard = prefs.getInt('amazonCard') ?? 0;
+    investBalance = prefs.getInt('investBalance') ?? 0;
+    pointBalance = prefs.getInt('pointBalance') ?? 0;
+
+    // 2. 取引リストの読み込み（JSONからデコード）
+    final String? encodedData = prefs.getString('transactions');
+    if (encodedData != null) {
+      final List<dynamic> decodedData = json.decode(encodedData);
+      transactions = decodedData.map((item) => Transaction.fromJson(item)).toList();
+    }
+    
+    notifyListeners();
+  }
+
+  // ★ 現在の状態を保存する内部関数
+  Future<void> _saveData() async {
+    final prefs = await SharedPreferences.getInstance();
+    
+    // 1. 各残高の保存
+    prefs.setInt('rakutenBank', rakutenBank);
+    prefs.setInt('shimaneBank', shimaneBank);
+    prefs.setInt('aozoraBank', aozoraBank);
+    prefs.setInt('rakutenPay', rakutenPay);
+    prefs.setInt('payPay', payPay);
+    prefs.setInt('pasmo', pasmo);
+    prefs.setInt('rakutenCard', rakutenCard);
+    prefs.setInt('eposCard', eposCard);
+    prefs.setInt('amazonCard', amazonCard);
+    prefs.setInt('investBalance', investBalance);
+    prefs.setInt('pointBalance', pointBalance);
+
+    // 2. 取引リストの保存（JSONにエンコード）
+    final String encodedData = json.encode(transactions.map((t) => t.toJson()).toList());
+    prefs.setString('transactions', encodedData);
+  }
+
   void changeMonth(int increment) {
     currentMonth = DateTime(currentMonth.year, currentMonth.month + increment);
     notifyListeners();
@@ -51,7 +123,6 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  // 残高を操作する共通ロジック
   void _updateBalance(String account, int value) {
     switch (account) {
       case '楽天銀行': rakutenBank += value; break;
@@ -74,27 +145,23 @@ class AppState extends ChangeNotifier {
       date: date, isExpense: isExpense, amount: amount, 
       category: category, account: account, memo: memo
     ));
+    _saveData(); // ★ 保存
     notifyListeners();
   }
 
-  // ★ 削除機能（残高を逆算して戻す）
   void deleteTransaction(Transaction t) {
     _updateBalance(t.account, t.isExpense ? t.amount : -t.amount);
     transactions.remove(t);
+    _saveData(); // ★ 保存
     notifyListeners();
   }
 
-  // ★ 更新機能（古い残高を戻して、新しい残高を適用）
   void updateTransaction(Transaction oldT, Transaction newT) {
-    // 古い分を差し戻す
     _updateBalance(oldT.account, oldT.isExpense ? oldT.amount : -oldT.amount);
-    // 新しい分を適用
     _updateBalance(newT.account, newT.isExpense ? -newT.amount : newT.amount);
-    
     int index = transactions.indexOf(oldT);
-    if (index != -1) {
-      transactions[index] = newT;
-    }
+    if (index != -1) transactions[index] = newT;
+    _saveData(); // ★ 保存
     notifyListeners();
   }
 

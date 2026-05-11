@@ -3,10 +3,17 @@ import 'package:provider/provider.dart';
 import 'app_state.dart';
 import 'main_container.dart';
 
-void main() {
+void main() async {
+  // ★ 非同期処理（保存データの読み込み）を行うために必須のまじない
+  WidgetsFlutterBinding.ensureInitialized();
+  
+  final appState = AppState();
+  // ★ 起動時にデータを読み込む
+  await appState.loadData();
+
   runApp(
-    ChangeNotifierProvider(
-      create: (context) => AppState(),
+    ChangeNotifierProvider.value( // ★ すでに作成済みのappStateを使うため「.value」を使用
+      value: appState,
       child: const MoneyApp(),
     ),
   );
